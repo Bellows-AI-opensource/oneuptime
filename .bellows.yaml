@@ -8,15 +8,18 @@ environment:
         - npm_config_cache
     setup: "printf 'NODE_ENV=test\nLOG_LEVEL=ERROR\nBILLING_ENABLED=false\n' > config.env && node Scripts/Install/MergeEnvTemplate.js && npm ci --no-audit --no-fund && cd packages/Common && npm ci --no-audit --no-fund"
     gates:
+        # Type-check only. Gate containers are capped at 8 GB: `npm run compile` asks
+        # for an 8 GB heap and is OOM-killed, while --noEmit fits in 7 GB.
         - name: common-compile
-          command: "cd packages/Common && npm run compile"
+          command: "cd packages/Common && node --max-old-space-size=7168 node_modules/.bin/tsc --noEmit"
           timeout: 10
         - name: lint-changed
           command: "git fetch -q origin main && npm run lint:changed"
           timeout: 10
-        # Targeted Common tests: $GATE_FILTER is a jest test path pattern.
+        # Targeted Common tests: $GATE_FILTER is a jest test path regex. jest is called
+        # directly: `npm test` passes ./Tests positionally, which jest ORs with the filter.
         - name: common-test-filter
-          command: 'test -n "$GATE_FILTER" || { echo "common-test-filter needs a filter: the whole suite does not fit in 10 min"; exit 2; }; cd packages/Common && npm test -- --testPathPattern "$GATE_FILTER"'
+          command: 'test -n "$GATE_FILTER" || { echo "common-test-filter needs a filter: the whole suite does not fit in 10 min"; exit 2; }; export $(grep -v "^#" config.env | xargs) && cd packages/Common && node --max-old-space-size=4096 node_modules/.bin/jest --forceExit --maxWorkers=2 --testPathPattern "$GATE_FILTER"'
           timeout: 10
           on_demand: true
           filter: true
