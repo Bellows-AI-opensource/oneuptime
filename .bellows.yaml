@@ -1,0 +1,25 @@
+# Fork-only task config for Bellows-AI-opensource/oneuptime. Never sent upstream.
+# Mirrors .github/workflows/test.common.yaml (Node 26, packages/Common jest) and the
+# repo's own `npm run lint:changed` (lints only what the branch changed vs origin/main).
+# Every gate stays <= 10 min: the agent may run a gate itself only up to that.
+environment:
+    image: node:26-bookworm
+    cache:
+        - npm_config_cache
+    setup: "printf 'NODE_ENV=test\nLOG_LEVEL=ERROR\nBILLING_ENABLED=false\n' > config.env && node Scripts/Install/MergeEnvTemplate.js && npm ci --no-audit --no-fund && cd packages/Common && npm ci --no-audit --no-fund"
+    gates:
+        - name: common-compile
+          command: "cd packages/Common && npm run compile"
+          timeout: 10
+        - name: lint-changed
+          command: "git fetch -q origin main && npm run lint:changed"
+          timeout: 10
+        # Targeted Common tests: $GATE_FILTER is a jest test path pattern.
+        - name: common-test-filter
+          command: 'cd packages/Common && npm test -- --testPathPattern "$GATE_FILTER"'
+          timeout: 10
+          on_demand: true
+          filter: true
+
+policy:
+    gates: required
