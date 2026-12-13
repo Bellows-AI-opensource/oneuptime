@@ -16,7 +16,7 @@ environment:
           timeout: 10
         # Targeted Common tests: $GATE_FILTER is a jest test path pattern.
         - name: common-test-filter
-          command: 'cd packages/Common && npm test -- --testPathPattern "$GATE_FILTER"'
+          command: 'test -n "$GATE_FILTER" || { echo "common-test-filter needs a filter: the whole suite does not fit in 10 min"; exit 2; }; cd packages/Common && npm test -- --testPathPattern "$GATE_FILTER"'
           timeout: 10
           on_demand: true
           filter: true
